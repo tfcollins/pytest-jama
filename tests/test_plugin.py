@@ -123,3 +123,41 @@ def test_live_dry_run_and_upload_hooks(
     live_result.assert_outcomes(passed=1)
     assert "UPLOAD COMPLETE" in live_result.stdout.str()
     assert updated == [(5001, JamaTestRunStatus.PASSED)]
+
+
+def test_jama_attach_and_jama_step_fixtures_emit_junit_properties(pytester: pytest.Pytester):
+    from pytest_jama.junit import parse_junit_xml_file
+
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.mark.jama("PROJ-REQ-101")
+        def test_with_steps_and_attachment(tmp_path, jama_attach, jama_step):
+            log = tmp_path / "capture.log"
+            log.write_text("signal locked")
+            jama_attach(log)
+
+            with jama_step(1, actual="PLL locked"):
+                assert True
+
+            jama_step.record(2, "PASSED", actual="3.30V")
+        """
+    )
+
+    xml_path = pytester.path / "junit.xml"
+    result = pytester.runpytest(f"--junitxml={xml_path}")
+    result.assert_outcomes(passed=1)
+
+    parsed = parse_junit_xml_file(xml_path)
+    assert len(parsed) == 1
+    tc = parsed[0]
+    assert tc.jama_refs == ["PROJ-REQ-101"]
+    assert len(tc.attachments) == 1
+    assert tc.attachments[0].endswith("capture.log")
+    assert len(tc.steps) == 2
+    assert tc.steps[0].step_index == 1
+    assert tc.steps[0].status is JamaTestRunStatus.PASSED
+    assert tc.steps[0].actual_result == "PLL locked"
+    assert tc.steps[1].step_index == 2
+    assert tc.steps[1].actual_result == "3.30V"

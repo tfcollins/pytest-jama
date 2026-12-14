@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from defusedxml import ElementTree as DefusedET
 
-from pytest_jama.models import TestCaseResult, TestOutcome
+from pytest_jama.models import StepResult, TestCaseResult, TestOutcome
 
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element  # nosec B405
@@ -47,12 +48,52 @@ def _extract_jama_refs(testcase_elem: Element, property_name: str = "jama") -> l
     return refs
 
 
+def _extract_attachments(testcase_elem: Element) -> list[str]:
+    """Extract ordered, deduplicated attachment paths from <property name='jama_attachment'/>."""
+    attachments: list[str] = []
+    seen: set[str] = set()
+    props_elem = testcase_elem.find("properties")
+    if props_elem is None:
+        return attachments
+    for prop in props_elem.findall("property"):
+        if prop.attrib.get("name") != "jama_attachment":
+            continue
+        val = prop.attrib.get("value", "").strip()
+        if val and val not in seen:
+            seen.add(val)
+            attachments.append(val)
+    return attachments
+
+
+def _extract_steps(testcase_elem: Element) -> list[StepResult]:
+    """Extract step-level results from <property name='jama_step'/> JSON payloads."""
+    steps: list[StepResult] = []
+    props_elem = testcase_elem.find("properties")
+    if props_elem is None:
+        return steps
+    for prop in props_elem.findall("property"):
+        if prop.attrib.get("name") != "jama_step":
+            continue
+        raw = prop.attrib.get("value", "").strip()
+        if not raw:
+            continue
+        try:
+            payload = json.loads(raw)
+            if isinstance(payload, dict):
+                steps.append(StepResult.from_dict(payload))
+        except (json.JSONDecodeError, KeyError, ValueError):
+            continue
+    return steps
+
+
 def _parse_testcase(elem: Element, property_name: str = "jama") -> TestCaseResult:
     classname = elem.attrib.get("classname", "")
     name = elem.attrib.get("name", "")
     nodeid = f"{classname}::{name}" if classname else name
     duration = _parse_float(elem.attrib.get("time"))
     jama_refs = _extract_jama_refs(elem, property_name=property_name)
+    attachments = _extract_attachments(elem)
+    steps = _extract_steps(elem)
 
     failure = elem.find("failure")
     error = elem.find("error")
@@ -84,6 +125,8 @@ def _parse_testcase(elem: Element, property_name: str = "jama") -> TestCaseResul
         jama_refs=jama_refs,
         message=message,
         traceback=traceback,
+        attachments=attachments,
+        steps=steps,
     )
 
 

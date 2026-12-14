@@ -232,3 +232,46 @@ def test_api_error_raises():
     )
     with JamaClient(_oauth_config(), http_client=http) as client, pytest.raises(JamaAPIError):
         client.ping()
+
+
+def test_attachment_upload_and_steps_custom_fields(tmp_path):
+    log_file = tmp_path / "trace.log"
+    log_file.write_text("boot ok\n", encoding="utf-8")
+    seen_puts: list[tuple[str, bytes]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/rest/oauth/token":
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+        if request.url.path == "/rest/v1/projects/42/attachments" and request.method == "POST":
+            return httpx.Response(201, json={"meta": {"id": 7001}})
+        if request.url.path == "/rest/v1/attachments/7001/file" and request.method == "PUT":
+            seen_puts.append((request.url.path, request.content))
+            return httpx.Response(200, json={"meta": {"status": "OK"}})
+        if request.url.path == "/rest/v1/testruns/9001/attachments" and request.method == "POST":
+            body = json.loads(request.content.decode())
+            assert body == {"attachment": 7001}
+            return httpx.Response(200, json={"meta": {"status": "OK"}})
+        if request.url.path == "/rest/v1/testruns/9001" and request.method == "PUT":
+            body = json.loads(request.content.decode())
+            assert body["fields"]["testRunSteps"] == [{"status": "PASSED", "notes": "ok"}]
+            assert body["fields"]["build_sha$42"] == "abc123"
+            return httpx.Response(200, json={"meta": {"status": "OK"}})
+        return httpx.Response(404)
+
+    http = httpx.Client(
+        base_url="https://example.jamacloud.com",
+        transport=httpx.MockTransport(handler),
+    )
+    with JamaClient(_oauth_config(), http_client=http) as client:
+        att_id = client.upload_attachment(42, log_file)
+        assert att_id == 7001
+        client.attach_to_test_run(9001, att_id)
+        client.update_test_run(
+            9001,
+            JamaTestRunStatus.PASSED,
+            test_run_steps=[{"status": "PASSED", "notes": "ok"}],
+            custom_fields={"build_sha$42": "abc123"},
+        )
+
+    assert len(seen_puts) == 1
+    assert b"boot ok" in seen_puts[0][1]

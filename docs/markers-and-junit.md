@@ -94,3 +94,44 @@ Parsed 4 test(s): 3 with Jama markers, 1 unmarked.
 ```
 
 Pass `--json` for machine-readable output.
+
+---
+
+## Step-Level Reporting (`jama_step`)
+
+For multi-step Jama Test Cases, use the built-in `jama_step` fixture to record per-step statuses and actual results. Steps are exported to JUnit XML (`<property name="jama_step" .../>`) and merged into each Test Run's `testRunSteps` array on upload:
+
+```python
+import pytest
+
+
+@pytest.mark.jama("PROJ-TC-204")
+def test_power_rail_verification(jama_step):
+    with jama_step(1, actual="3.3V rail measured at 3.31V"):
+        assert 3.25 <= 3.31 <= 3.35
+
+    # Or record a step explicitly
+    jama_step.record(2, "PASSED", actual="Ripple < 15mVpp")
+```
+
+If an assertion fails inside `with jama_step(n):`, that step is automatically recorded as `FAILED` with the exception message before re-raising.
+
+---
+
+## Attaching Artifacts (`jama_attach`)
+
+Use the `jama_attach` fixture to attach logs, screenshots, waveforms, or plots to the Jama Test Run (requires `--project` / `--jama-project` on upload):
+
+```python
+import pytest
+
+
+@pytest.mark.jama("PROJ-REQ-101")
+def test_rf_spectrum(tmp_path, jama_attach):
+    plot = tmp_path / "spectrum.png"
+    plot.write_bytes(b"...")
+    jama_attach(plot)
+    assert True
+```
+
+You can also attach the JUnit XML report itself to every updated Test Run with `--attach-junit` (CLI) or `--jama-attach-junit` (pytest).

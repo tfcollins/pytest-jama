@@ -29,6 +29,33 @@ class JamaTestRunStatus(str, Enum):
 
 
 @dataclass
+class StepResult:
+    """Execution result for an individual Jama Test Run step (1-based index)."""
+
+    step_index: int
+    status: JamaTestRunStatus
+    actual_result: str = ""
+    notes: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "step_index": self.step_index,
+            "status": self.status.value,
+            "actual_result": self.actual_result,
+            "notes": self.notes,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> StepResult:
+        return cls(
+            step_index=int(data["step_index"]),
+            status=JamaTestRunStatus(str(data["status"]).upper()),
+            actual_result=str(data.get("actual_result", "")),
+            notes=str(data.get("notes", "")),
+        )
+
+
+@dataclass
 class TestCaseResult:
     """Single pytest test case result with its associated Jama references."""
 
@@ -42,6 +69,8 @@ class TestCaseResult:
     jama_refs: list[str] = field(default_factory=list)
     message: str | None = None
     traceback: str | None = None
+    attachments: list[str] = field(default_factory=list)
+    steps: list[StepResult] = field(default_factory=list)
 
 
 @dataclass
@@ -81,6 +110,8 @@ class UploadAction:
     contributing_tests: list[str]
     actual_results: str = ""
     applied: bool = False
+    steps_updated: int = 0
+    attachments_uploaded: list[str] = field(default_factory=list)
 
     @property
     def changed(self) -> bool:
@@ -100,6 +131,8 @@ class UploadAction:
             "duration_ms": self.duration_ms,
             "contributing_tests": self.contributing_tests,
             "applied": self.applied,
+            "steps_updated": self.steps_updated,
+            "attachments_uploaded": self.attachments_uploaded,
         }
 
 

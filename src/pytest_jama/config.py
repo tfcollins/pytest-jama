@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from typing import Any
@@ -50,6 +51,44 @@ def _parse_int_list(value: Any, name: str) -> list[int]:
     return result
 
 
+def _parse_custom_fields(value: Any) -> dict[str, Any]:
+    """Parse custom fields from a dict, JSON string, or list of 'key=value' strings."""
+    if not value:
+        return {}
+    if isinstance(value, dict):
+        return dict(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return {}
+        if stripped.startswith("{"):
+            try:
+                parsed = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                raise JamaConfigError(f"Invalid JSON for custom_fields: {exc}") from exc
+            if not isinstance(parsed, dict):
+                raise JamaConfigError("JSON custom_fields must be an object.")
+            return parsed
+        entries = [part.strip() for part in stripped.split(",") if part.strip()]
+    elif isinstance(value, (list, tuple)):
+        entries = [str(item).strip() for item in value if str(item).strip()]
+    else:
+        raise JamaConfigError(f"Unsupported custom_fields value: {value!r}")
+
+    result: dict[str, Any] = {}
+    for entry in entries:
+        if "=" not in entry:
+            raise JamaConfigError(
+                f"Invalid custom field {entry!r}. Expected 'key=value' format."
+            )
+        key, raw_val = entry.split("=", 1)
+        key = key.strip()
+        if not key:
+            raise JamaConfigError(f"Empty custom field key in {entry!r}.")
+        result[key] = raw_val.strip()
+    return result
+
+
 @dataclass
 class JamaConfig:
     """Runtime configuration for connecting to Jama Connect and uploading results."""
@@ -68,6 +107,9 @@ class JamaConfig:
     verify_ssl: bool = True
     dry_run: bool = False
     timeout: float = 30.0
+    custom_fields: dict[str, Any] = field(default_factory=dict)
+    include_build_metadata: bool = True
+    attach_junit_paths: list[str] = field(default_factory=list)
 
     @property
     def uses_oauth(self) -> bool:
@@ -152,6 +194,27 @@ class JamaConfig:
         except (TypeError, ValueError) as exc:
             raise JamaConfigError(f"Invalid timeout value: {timeout_raw!r}") from exc
 
+        no_metadata_cli = cli.get("no_build_metadata")
+        if no_metadata_cli:
+            include_build_metadata = False
+        else:
+            raw_meta = pick(
+                "include_build_metadata",
+                "JAMA_INCLUDE_BUILD_METADATA",
+                "jama_include_build_metadata",
+                default=True,
+            )
+            include_build_metadata = _parse_bool(raw_meta, default=True)
+
+        # Merge custom fields with precedence: ini < env < cli
+        merged_fields: dict[str, Any] = {}
+        merged_fields.update(_parse_custom_fields(ini.get("jama_custom_fields")))
+        merged_fields.update(_parse_custom_fields(env_map.get("JAMA_CUSTOM_FIELDS")))
+        merged_fields.update(_parse_custom_fields(cli.get("custom_fields")))
+
+        attach_junit_raw = cli.get("attach_junit_paths") or []
+        attach_junit_paths = [str(p) for p in attach_junit_raw]
+
         return cls(
             url=url,
             client_id=pick("client_id", "JAMA_CLIENT_ID"),
@@ -179,4 +242,7 @@ class JamaConfig:
             verify_ssl=verify_ssl,
             dry_run=bool(cli.get("dry_run", False)),
             timeout=timeout,
+            custom_fields=merged_fields,
+            include_build_metadata=include_build_metadata,
+            attach_junit_paths=attach_junit_paths,
         )

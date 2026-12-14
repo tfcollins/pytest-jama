@@ -10,6 +10,7 @@ from pathlib import Path
 
 from pytest_jama.client import JamaAPIError, JamaClient
 from pytest_jama.config import JamaConfig, JamaConfigError
+from pytest_jama.coverage import compute_coverage
 from pytest_jama.junit import JUnitParseError, parse_junit_xml
 from pytest_jama.uploader import JamaUploader
 
@@ -137,6 +138,78 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Exit non-zero if any Jama references are unresolved or unmapped.",
+    )
+    target.add_argument(
+        "--field",
+        action="append",
+        dest="custom_fields",
+        default=None,
+        help="Custom Jama Test Run field as key=value (repeatable). Env: JAMA_CUSTOM_FIELDS.",
+    )
+    target.add_argument(
+        "--no-build-metadata",
+        action="store_true",
+        default=False,
+        help="Disable automatic git/CI build metadata in Test Run actualResults and cycles.",
+    )
+    target.add_argument(
+        "--attach-junit",
+        action="store_true",
+        default=False,
+        help="Attach the JUnit XML report file(s) to updated Jama Test Runs (requires --project).",
+    )
+
+    # ------------------------------------------------------------------
+    # coverage
+    # ------------------------------------------------------------------
+    cov_p = subparsers.add_parser(
+        "coverage",
+        help="Compute requirement traceability coverage against a Jama Connect project.",
+    )
+    cov_p.add_argument(
+        "junit_files",
+        nargs="+",
+        type=Path,
+        help="Path(s) to pytest JUnit XML report files.",
+    )
+    _add_connection_args(cov_p)
+    cov_opts = cov_p.add_argument_group("Coverage options")
+    cov_opts.add_argument(
+        "--project",
+        dest="project_id",
+        default=None,
+        help="Jama Project ID containing requirements. Env: JAMA_PROJECT_ID.",
+    )
+    cov_opts.add_argument(
+        "--item-type",
+        action="append",
+        dest="item_type_keys",
+        default=None,
+        help="Jama itemType key(s) to include as requirements (e.g. REQ, repeatable).",
+    )
+    cov_opts.add_argument(
+        "--min-coverage",
+        type=float,
+        default=None,
+        help="Fail with exit code 2 if requirement coverage percentage is below this threshold.",
+    )
+    cov_opts.add_argument(
+        "--property-name",
+        default="jama",
+        help="JUnit XML <property> name containing Jama references (default: jama).",
+    )
+    cov_opts.add_argument(
+        "--markdown",
+        action="store_true",
+        default=False,
+        help="Output coverage report as Markdown.",
+    )
+    cov_opts.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        default=False,
+        help="Output coverage report as JSON.",
     )
 
     # ------------------------------------------------------------------
@@ -267,6 +340,9 @@ def _cmd_upload(args: argparse.Namespace) -> int:
             "no_verify_ssl": args.no_verify_ssl,
             "timeout": args.timeout,
             "dry_run": args.dry_run,
+            "custom_fields": args.custom_fields,
+            "no_build_metadata": args.no_build_metadata,
+            "attach_junit_paths": [str(p) for p in args.junit_files] if args.attach_junit else [],
         }
     )
     config.validate_for_upload()
@@ -290,6 +366,46 @@ def _cmd_upload(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_coverage(args: argparse.Namespace) -> int:
+    results = parse_junit_xml(args.junit_files, property_name=args.property_name)
+    config = JamaConfig.from_sources(
+        cli={
+            "url": args.url,
+            "client_id": args.client_id,
+            "client_secret": args.client_secret,
+            "username": args.username,
+            "password": args.password,
+            "project_id": args.project_id,
+            "no_verify_ssl": args.no_verify_ssl,
+            "timeout": args.timeout,
+        }
+    )
+    config.validate_auth()
+    if config.project_id is None:
+        raise JamaConfigError(
+            "A Jama Project ID (--project / JAMA_PROJECT_ID) is required for coverage reports."
+        )
+
+    with JamaClient(config) as client:
+        report = compute_coverage(
+            client,
+            config.project_id,
+            results,
+            item_type_keys=args.item_type_keys,
+        )
+
+    if args.as_json:
+        print(json.dumps(report.to_dict(), indent=2))
+    elif args.markdown:
+        print(report.format_markdown())
+    else:
+        print(report.format_table())
+
+    if args.min_coverage is not None and report.coverage_percent < args.min_coverage:
+        return 2
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -301,6 +417,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_check_auth(args)
         if args.command == "upload":
             return _cmd_upload(args)
+        if args.command == "coverage":
+            return _cmd_coverage(args)
     except (JUnitParseError, JamaConfigError, JamaAPIError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

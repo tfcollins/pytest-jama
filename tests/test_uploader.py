@@ -9,10 +9,11 @@ from pytest_jama.models import (
     JamaItem,
     JamaTestRun,
     JamaTestRunStatus,
+    StepResult,
     TestCaseResult,
     TestOutcome,
 )
-from pytest_jama.uploader import JamaUploader
+from pytest_jama.uploader import JamaUploader, collect_build_metadata
 
 
 class FakeJamaClient:
@@ -38,6 +39,9 @@ class FakeJamaClient:
         }
         self.created_cycles: list[tuple[int, str]] = []
         self.updated_runs: list[tuple[int, JamaTestRunStatus, str | None, int | None]] = []
+        self.updated_run_extras: list[dict[str, Any]] = []
+        self.uploaded_attachments: list[tuple[int, str]] = []
+        self.linked_attachments: list[tuple[int, int]] = []
 
     def is_test_case_type(self, item_type_id: int) -> bool:
         return item_type_id == 26
@@ -66,6 +70,17 @@ class FakeJamaClient:
     def get_test_runs(self, test_cycle_id: int) -> list[JamaTestRun]:
         return self.runs_by_cycle.get(test_cycle_id, [])
 
+    def get_test_run(self, test_run_id: int) -> dict[str, Any]:
+        return {
+            "id": test_run_id,
+            "fields": {
+                "testRunSteps": [
+                    {"action": "Power on", "expectedResult": "LED green", "status": "NOT_RUN"},
+                    {"action": "Measure V", "expectedResult": "3.3V", "status": "NOT_RUN"},
+                ]
+            },
+        }
+
     def update_test_run(
         self,
         test_run_id: int,
@@ -73,8 +88,27 @@ class FakeJamaClient:
         *,
         actual_results: str | None = None,
         duration_ms: int | None = None,
+        test_run_steps: list[dict[str, Any]] | None = None,
+        custom_fields: dict[str, Any] | None = None,
     ) -> None:
         self.updated_runs.append((test_run_id, status, actual_results, duration_ms))
+        self.updated_run_extras.append(
+            {"steps": test_run_steps, "custom_fields": custom_fields}
+        )
+
+    def upload_attachment(
+        self,
+        project_id: int,
+        file_path: Any,
+        *,
+        description: str = "",
+    ) -> int:
+        att_id = 8000 + len(self.uploaded_attachments)
+        self.uploaded_attachments.append((project_id, str(file_path)))
+        return att_id
+
+    def attach_to_test_run(self, test_run_id: int, attachment_id: int) -> None:
+        self.linked_attachments.append((test_run_id, attachment_id))
 
 
 def _base_config(**overrides: Any) -> JamaConfig:
@@ -223,3 +257,55 @@ def test_live_upload_creates_cycle_under_test_plan():
     assert len(client.updated_runs) == 1
     assert client.updated_runs[0][0] == 9101
     assert client.updated_runs[0][1] is JamaTestRunStatus.PASSED
+
+
+def test_steps_attachments_custom_fields_and_build_metadata(tmp_path):
+    log_file = tmp_path / "serial.log"
+    log_file.write_text("ok", encoding="utf-8")
+
+    client = FakeJamaClient()
+    config = _base_config(
+        project_id=42,
+        custom_fields={"hw_rev": "revB"},
+    )
+    uploader = JamaUploader(client, config)
+
+    results = [
+        TestCaseResult(
+            nodeid="tests/test_hw.py::test_steps",
+            name="test_steps",
+            classname="tests.test_hw",
+            outcome=TestOutcome.PASSED,
+            jama_refs=["PROJ-REQ-10"],
+            attachments=[str(log_file)],
+            steps=[
+                StepResult(step_index=1, status=JamaTestRunStatus.PASSED, actual_result="LED on"),
+                StepResult(step_index=2, status=JamaTestRunStatus.PASSED, actual_result="3.31V"),
+            ],
+        )
+    ]
+
+    summary = uploader.upload(results)
+    assert summary.actions[0].steps_updated == 2
+    assert summary.actions[0].attachments_uploaded == ["serial.log"]
+    assert client.uploaded_attachments == [(42, str(log_file))]
+    assert client.linked_attachments == [(9001, 8000)]
+
+    extras = client.updated_run_extras[0]
+    assert extras["custom_fields"] == {"hw_rev": "revB"}
+    assert extras["steps"][0]["status"] == "PASSED"
+    assert extras["steps"][0]["notes"] == "LED on"
+    assert extras["steps"][1]["notes"] == "3.31V"
+
+    meta = collect_build_metadata(
+        {
+            "GITHUB_SHA": "abcdef1234567890",
+            "GITHUB_REF_NAME": "main",
+            "GITHUB_SERVER_URL": "https://github.com",
+            "GITHUB_REPOSITORY": "tfcollins/pytest-jama",
+            "GITHUB_RUN_ID": "99",
+        }
+    )
+    assert meta["commit"] == "abcdef123456"
+    assert meta["branch"] == "main"
+    assert meta["build_url"] == "https://github.com/tfcollins/pytest-jama/actions/runs/99"

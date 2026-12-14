@@ -26,6 +26,9 @@ Settings are resolved in the following order (highest priority first):
 | Test Group IDs | `--jama-test-group` | `--test-group` | `JAMA_TEST_GROUP_IDS` | `jama_test_groups` |
 | Skip Status Mapping | `--jama-skip-status` | `--skip-status` | `JAMA_SKIP_STATUS` | `jama_skip_status` |
 | SSL Verification | `--jama-no-verify-ssl` | `--no-verify-ssl` | `JAMA_VERIFY_SSL` | `jama_verify_ssl` |
+| Custom Test Run Fields | `--jama-field k=v` | `--field k=v` | `JAMA_CUSTOM_FIELDS` | `jama_custom_fields` |
+| Attach JUnit XML | `--jama-attach-junit` | `--attach-junit` | — | — |
+| Disable Build Metadata | `--jama-no-build-metadata` | `--no-build-metadata` | `JAMA_INCLUDE_BUILD_METADATA` | `jama_include_build_metadata` |
 | Dry-Run Mode | `--jama-dry-run` | `--dry-run` | — | — |
 
 ### Example `pyproject.toml`

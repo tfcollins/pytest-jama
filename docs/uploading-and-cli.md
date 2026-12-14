@@ -105,3 +105,35 @@ Pass `--strict` to exit with code `2` if any marker references could not be reso
 ```bash
 pytest-jama upload report.xml --cycle 12345 --strict
 ```
+
+### Custom Fields, Attachments & Build Metadata
+
+Attach the JUnit XML file itself and pass custom Jama Test Run fields:
+
+```bash
+pytest-jama upload report.xml \
+  --cycle 12345 \
+  --project 42 \
+  --attach-junit \
+  --field hw_rev=revB \
+  --field firmware_version=2.4.1
+```
+
+Git/CI build metadata (`GITHUB_SHA`, `GITHUB_REF_NAME`, `GITHUB_RUN_ID`, `CI_JOB_URL`, `BUILD_URL`) is automatically appended to Test Run `actualResults` and newly created Test Cycle descriptions (disable with `--no-build-metadata`).
+
+---
+
+## Requirement Coverage Report (`pytest-jama coverage`)
+
+Compare all requirements in a Jama Connect project against your pytest JUnit XML results to measure requirement traceability coverage and catch untested requirements or orphan markers:
+
+```bash
+pytest-jama coverage report.xml \
+  --project 42 \
+  --item-type REQ \
+  --min-coverage 80
+```
+
+- Pass `--markdown` to emit a Markdown table (great for GitHub Actions job summaries via `>> $GITHUB_STEP_SUMMARY`).
+- Pass `--json` for machine-readable output.
+- Pass `--min-coverage <percent>` to exit with code `2` if coverage falls below the threshold.

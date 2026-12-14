@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from pytest_jama.client import JamaAPIError, JamaClient
 from pytest_jama.config import JamaConfig, JamaConfigError
-from pytest_jama.models import TestCaseResult, TestOutcome, UploadSummary
+from pytest_jama.models import (
+    JamaTestRunStatus,
+    StepResult,
+    TestCaseResult,
+    TestOutcome,
+    UploadSummary,
+)
 from pytest_jama.uploader import JamaUploader
 
 JAMA_PLUGIN_KEY = "_pytest_jama_plugin"
@@ -120,6 +130,28 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=False,
         help="Disable SSL certificate verification for self-hosted Jama instances.",
     )
+    group.addoption(
+        "--jama-field",
+        action="append",
+        default=None,
+        dest="jama_fields",
+        help="Custom Jama Test Run field as key=value (repeatable). Env: JAMA_CUSTOM_FIELDS.",
+    )
+    group.addoption(
+        "--jama-no-build-metadata",
+        action="store_true",
+        default=False,
+        help="Disable automatic git/CI build metadata in Test Run actualResults and cycles.",
+    )
+    group.addoption(
+        "--jama-attach-junit",
+        action="store_true",
+        default=False,
+        help=(
+            "Attach the generated --junitxml file to updated Jama Test Runs "
+            "(requires --jama-project)."
+        ),
+    )
 
     parser.addini("jama_url", "Jama Connect base URL", default="")
     parser.addini("jama_project", "Optional Jama Project ID", default="")
@@ -129,9 +161,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addini("jama_test_groups", "Comma-separated Jama Test Group IDs", default="")
     parser.addini("jama_skip_status", "Jama status for skipped tests", default="NOT_RUN")
     parser.addini("jama_verify_ssl", "Verify SSL certificates for Jama API", default="true")
+    parser.addini("jama_custom_fields", "Custom Jama Test Run fields (JSON or k=v,...)", default="")
+    parser.addini("jama_include_build_metadata", "Include git/CI build metadata", default="true")
 
 
 def _build_config_from_pytest(config: pytest.Config) -> JamaConfig:
+    attach_junit_paths: list[str] = []
+    if config.getoption("jama_attach_junit"):
+        xmlpath = config.getoption("xmlpath", default=None)
+        if xmlpath:
+            attach_junit_paths.append(str(xmlpath))
+
     cli_values: dict[str, Any] = {
         "url": config.getoption("jama_url"),
         "client_id": config.getoption("jama_client_id"),
@@ -146,6 +186,9 @@ def _build_config_from_pytest(config: pytest.Config) -> JamaConfig:
         "skip_status": config.getoption("jama_skip_status"),
         "no_verify_ssl": config.getoption("jama_no_verify_ssl"),
         "dry_run": config.getoption("jama_dry_run"),
+        "custom_fields": config.getoption("jama_fields"),
+        "no_build_metadata": config.getoption("jama_no_build_metadata"),
+        "attach_junit_paths": attach_junit_paths,
     }
     ini_values: dict[str, Any] = {
         "jama_url": config.getini("jama_url"),
@@ -156,8 +199,77 @@ def _build_config_from_pytest(config: pytest.Config) -> JamaConfig:
         "jama_test_groups": config.getini("jama_test_groups"),
         "jama_skip_status": config.getini("jama_skip_status"),
         "jama_verify_ssl": config.getini("jama_verify_ssl"),
+        "jama_custom_fields": config.getini("jama_custom_fields"),
+        "jama_include_build_metadata": config.getini("jama_include_build_metadata"),
     }
     return JamaConfig.from_sources(cli=cli_values, ini=ini_values)
+
+
+class JamaStepRecorder:
+    """Fixture helper for recording step-level results inside a pytest test."""
+
+    def __init__(self, item: pytest.Item) -> None:
+        self._item = item
+        self.steps: list[StepResult] = []
+
+    def record(
+        self,
+        step_index: int,
+        status: JamaTestRunStatus | str,
+        *,
+        actual: str = "",
+        notes: str = "",
+    ) -> StepResult:
+        """Record an explicit result for a 1-based Jama Test Run step."""
+        normalized = (
+            status if isinstance(status, JamaTestRunStatus) else JamaTestRunStatus(status.upper())
+        )
+        step = StepResult(
+            step_index=step_index,
+            status=normalized,
+            actual_result=actual,
+            notes=notes,
+        )
+        self.steps.append(step)
+        self._item.user_properties.append(("jama_step", json.dumps(step.to_dict())))
+        return step
+
+    @contextmanager
+    def __call__(
+        self,
+        step_index: int,
+        *,
+        actual: str = "",
+        notes: str = "",
+    ) -> Generator[None, None, None]:
+        """Context manager that marks a step PASSED on success or FAILED on exception."""
+        try:
+            yield
+        except Exception as exc:
+            err_msg = f"{type(exc).__name__}: {exc}"
+            combined_actual = f"{actual} ({err_msg})" if actual else err_msg
+            self.record(step_index, JamaTestRunStatus.FAILED, actual=combined_actual, notes=notes)
+            raise
+        else:
+            self.record(step_index, JamaTestRunStatus.PASSED, actual=actual, notes=notes)
+
+
+@pytest.fixture
+def jama_attach(request: pytest.FixtureRequest):
+    """Fixture to attach files (logs, screenshots, waveforms) to a Jama Test Run."""
+
+    def _attach(file_path: Path | str) -> Path:
+        resolved = Path(file_path)
+        request.node.user_properties.append(("jama_attachment", str(resolved)))
+        return resolved
+
+    return _attach
+
+
+@pytest.fixture
+def jama_step(request: pytest.FixtureRequest) -> JamaStepRecorder:
+    """Fixture to record step-level execution results for a Jama Test Run."""
+    return JamaStepRecorder(request.node)
 
 
 class JamaPytestPlugin:
@@ -197,6 +309,16 @@ class JamaPytestPlugin:
 
         nodeid = item.nodeid
         classname = str(item.parent.nodeid) if item.parent is not None else ""
+        attachments = [
+            str(val) for key, val in item.user_properties if key == "jama_attachment"
+        ]
+        steps: list[StepResult] = []
+        for key, val in item.user_properties:
+            if key == "jama_step":
+                try:
+                    steps.append(StepResult.from_dict(json.loads(str(val))))
+                except (json.JSONDecodeError, KeyError, ValueError):
+                    continue
 
         if report.when == "setup":
             if report.failed:
@@ -209,6 +331,8 @@ class JamaPytestPlugin:
                     jama_refs=refs,
                     message=self._extract_message(report),
                     traceback=report.longreprtext or None,
+                    attachments=attachments,
+                    steps=steps,
                 )
             elif report.skipped:
                 self.results[nodeid] = TestCaseResult(
@@ -219,6 +343,8 @@ class JamaPytestPlugin:
                     duration_seconds=float(report.duration),
                     jama_refs=refs,
                     message=self._extract_message(report),
+                    attachments=attachments,
+                    steps=steps,
                 )
         elif report.when == "call":
             if report.passed:
@@ -238,6 +364,8 @@ class JamaPytestPlugin:
                 jama_refs=refs,
                 message=message,
                 traceback=traceback,
+                attachments=attachments,
+                steps=steps,
             )
         elif report.when == "teardown" and report.failed:
             existing = self.results.get(nodeid)
@@ -251,6 +379,8 @@ class JamaPytestPlugin:
                     jama_refs=refs,
                     message=self._extract_message(report),
                     traceback=report.longreprtext or None,
+                    attachments=attachments,
+                    steps=steps,
                 )
 
     @staticmethod

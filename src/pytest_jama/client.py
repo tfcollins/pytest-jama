@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import mimetypes
 import time
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -331,6 +333,25 @@ class JamaClient:
             )
         return runs
 
+    def get_project_items(
+        self,
+        project_id: int,
+        *,
+        item_type_ids: list[int] | None = None,
+    ) -> list[JamaItem]:
+        """Return items in a Jama project, optionally filtered by itemType IDs."""
+        params: dict[str, Any] = {"project": project_id}
+        if item_type_ids:
+            params["itemType"] = item_type_ids
+        raw_items = self._get_paginated("/abstractitems", params=params)
+        return [self._parse_item(raw) for raw in raw_items if "id" in raw]
+
+    def get_test_run(self, test_run_id: int) -> dict[str, Any]:
+        """Fetch the full raw Test Run payload (including testRunSteps)."""
+        payload = self._request("GET", f"/testruns/{test_run_id}")
+        data = payload.get("data")
+        return data if isinstance(data, dict) else {}
+
     def update_test_run(
         self,
         test_run_id: int,
@@ -338,11 +359,75 @@ class JamaClient:
         *,
         actual_results: str | None = None,
         duration_ms: int | None = None,
+        test_run_steps: list[dict[str, Any]] | None = None,
+        custom_fields: dict[str, Any] | None = None,
     ) -> None:
-        """Update a Test Run's execution status, actualResults, and duration."""
+        """Update a Test Run's execution status, actualResults, duration, steps, and fields."""
         fields: dict[str, Any] = {"testRunStatus": status.value}
         if actual_results is not None:
             fields["actualResults"] = actual_results
         if duration_ms is not None:
             fields["duration"] = int(duration_ms)
+        if test_run_steps is not None:
+            fields["testRunSteps"] = test_run_steps
+        if custom_fields:
+            fields.update(custom_fields)
         self._request("PUT", f"/testruns/{test_run_id}", json_body={"fields": fields})
+
+    def upload_attachment(
+        self,
+        project_id: int,
+        file_path: Path | str,
+        *,
+        description: str = "",
+    ) -> int:
+        """Create a Jama attachment in a project and upload its file contents."""
+        path = Path(file_path)
+        if not path.is_file():
+            raise JamaAPIError(f"Attachment file not found: {path}")
+
+        create_payload = {
+            "fields": {
+                "name": path.name,
+                "description": description or f"Uploaded by pytest-jama ({path.name})",
+            }
+        }
+        created = self._request(
+            "POST",
+            f"/projects/{project_id}/attachments",
+            json_body=create_payload,
+        )
+        attachment_id = created.get("meta", {}).get("id")
+        if attachment_id is None and isinstance(created.get("data"), dict):
+            attachment_id = created["data"].get("id")
+        if attachment_id is None:
+            raise JamaAPIError(
+                f"Failed to determine created attachment ID from response: {created}"
+            )
+
+        mime_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        headers, auth = self._get_auth_headers_and_auth()
+        headers["Accept"] = "application/json"
+        file_bytes = path.read_bytes()
+        response = self._http.put(
+            f"{self.REST_PREFIX}/attachments/{int(attachment_id)}/file",
+            files={"file": (path.name, file_bytes, mime_type)},
+            headers=headers,
+            auth=auth if auth is not None else httpx.USE_CLIENT_DEFAULT,
+        )
+        if response.status_code >= 400:
+            raise JamaAPIError(
+                f"Failed to upload attachment file '{path.name}' "
+                f"({response.status_code}): {response.text}",
+                status_code=response.status_code,
+                body=response.text,
+            )
+        return int(attachment_id)
+
+    def attach_to_test_run(self, test_run_id: int, attachment_id: int) -> None:
+        """Link an existing Jama attachment to a Test Run."""
+        self._request(
+            "POST",
+            f"/testruns/{test_run_id}/attachments",
+            json_body={"attachment": int(attachment_id)},
+        )
