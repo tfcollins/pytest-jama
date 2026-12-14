@@ -1,4 +1,5 @@
 site_name: pytest-jama
+site_url: https://tfcollins.github.io/pytest-jama/
 site_description: Pytest plugin and CLI for Jama Connect requirement traceability and test result uploads
 site_author: Travis Collins
 repo_name: tfcollins/pytest-jama
