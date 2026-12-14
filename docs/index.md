@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="pytest-jama logo" width="110" height="110" />
+</p>
+
 # pytest-jama
 
 **Seamless Jama Connect requirement traceability and automated test result uploads for pytest.**

@@ -24,8 +24,8 @@ theme:
   font:
     text: Inter
     code: JetBrains Mono
-  icon:
-    logo: material/check-decagram
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
   features:
     - navigation.instant
     - navigation.tracking

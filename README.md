@@ -1,4 +1,8 @@
-# pytest-jama
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="pytest-jama logo" width="110" height="110" />
+</p>
+
+<h1 align="center">pytest-jama</h1>
 
 A lightweight **pytest plugin** and **standalone CLI** for linking automated tests to **Jama Connect** requirements and test cases, emitting traceability properties into JUnit XML reports, and uploading test results to Jama Connect Test Cycles.
 
