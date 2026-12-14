@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 
+from defusedxml import ElementTree as DefusedET
+
 from pytest_jama.models import TestCaseResult, TestOutcome
 
 
@@ -89,7 +91,7 @@ def parse_junit_xml_file(path: Path | str, *, property_name: str = "jama") -> li
         raise JUnitParseError(f"JUnit XML file not found: {file_path}")
 
     try:
-        tree = ET.parse(file_path)
+        tree = DefusedET.parse(file_path)
     except ET.ParseError as exc:
         raise JUnitParseError(f"Failed to parse JUnit XML '{file_path}': {exc}") from exc
 

@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Protocol
 
-from pytest_jama.config import JamaConfig
+from pytest_jama.config import JamaConfig, JamaConfigError
 from pytest_jama.models import (
     JamaItem,
     JamaTestRun,
@@ -197,7 +197,8 @@ class JamaUploader:
         # 3. Resolve or create target Test Cycle
         target_cycle_id = self.config.test_cycle_id
         if target_cycle_id is None:
-            assert self.config.test_plan_id is not None
+            if self.config.test_plan_id is None:
+                raise JamaConfigError("Either test_cycle_id or test_plan_id must be set.")
             if self.config.dry_run:
                 # Dry-run against a Test Plan: show every planned Test Case change without
                 # creating a Test Cycle.

@@ -29,7 +29,7 @@ class JamaClient:
     """Client for Jama Connect REST v1 API supporting OAuth2 and Basic Auth."""
 
     REST_PREFIX = "/rest/v1"
-    OAUTH_TOKEN_PATH = "/rest/oauth/token"
+    OAUTH_TOKEN_PATH = "/rest/oauth/token"  # noqa: S105
     MAX_RESULTS_PER_PAGE = 50
     MAX_RETRIES = 3
 
@@ -68,7 +68,8 @@ class JamaClient:
 
     def _fetch_oauth_token(self) -> str:
         """Obtain a new OAuth2 Bearer token via client credentials grant."""
-        assert self.config.client_id and self.config.client_secret
+        if not self.config.client_id or not self.config.client_secret:
+            raise JamaAuthError("OAuth2 client_id and client_secret are required.")
         response = self._http.post(
             self.OAUTH_TOKEN_PATH,
             data={"grant_type": "client_credentials"},
@@ -98,7 +99,8 @@ class JamaClient:
             if not self._access_token or time.monotonic() >= self._token_expires_at:
                 self._fetch_oauth_token()
             return {"Authorization": f"Bearer {self._access_token}"}, None
-        assert self.config.username and self.config.password
+        if not self.config.username or not self.config.password:
+            raise JamaAuthError("Basic Auth username and password are required.")
         return {}, (self.config.username, self.config.password)
 
     def _request(

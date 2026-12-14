@@ -31,6 +31,7 @@ classifiers = [
 dependencies = [
     "pytest>=8.0",
     "httpx>=0.27",
+    "defusedxml>=0.7",
 ]
 
 [project.optional-dependencies]
@@ -66,4 +67,7 @@ target-version = "py310"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+select = ["E", "F", "I", "UP", "B", "SIM", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S314"]
