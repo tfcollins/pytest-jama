@@ -594,8 +594,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#custom-fields-attachments-build-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom Fields, Attachments &amp; Build Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirement-coverage-report-pytest-jama-coverage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirement Coverage Report (pytest-jama coverage)
+      
+    </span>
+  </a>
   
 </li>
       
@@ -744,8 +766,30 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#custom-fields-attachments-build-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom Fields, Attachments &amp; Build Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirement-coverage-report-pytest-jama-coverage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirement Coverage Report (pytest-jama coverage)
+      
+    </span>
+  </a>
   
 </li>
       
@@ -846,6 +890,29 @@
 <p>Pass <code>--strict</code> to exit with code <code>2</code> if any marker references could not be resolved, if a requirement has no linked Test Cases, or if a resolved Test Case is missing from the target Test Cycle:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>pytest-jama<span class="w"> </span>upload<span class="w"> </span>report.xml<span class="w"> </span>--cycle<span class="w"> </span><span class="m">12345</span><span class="w"> </span>--strict
 </span></code></pre></div>
+<h3 id="custom-fields-attachments-build-metadata">Custom Fields, Attachments &amp; Build Metadata<a class="headerlink" href="#custom-fields-attachments-build-metadata" title="Permanent link">&para;</a></h3>
+<p>Attach the JUnit XML file itself and pass custom Jama Test Run fields:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>pytest-jama<span class="w"> </span>upload<span class="w"> </span>report.xml<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>--cycle<span class="w"> </span><span class="m">12345</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span>--project<span class="w"> </span><span class="m">42</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span>--attach-junit<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span>--field<span class="w"> </span><span class="nv">hw_rev</span><span class="o">=</span>revB<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">  </span>--field<span class="w"> </span><span class="nv">firmware_version</span><span class="o">=</span><span class="m">2</span>.4.1
+</span></code></pre></div>
+<p>Git/CI build metadata (<code>GITHUB_SHA</code>, <code>GITHUB_REF_NAME</code>, <code>GITHUB_RUN_ID</code>, <code>CI_JOB_URL</code>, <code>BUILD_URL</code>) is automatically appended to Test Run <code>actualResults</code> and newly created Test Cycle descriptions (disable with <code>--no-build-metadata</code>).</p>
+<hr />
+<h2 id="requirement-coverage-report-pytest-jama-coverage">Requirement Coverage Report (<code>pytest-jama coverage</code>)<a class="headerlink" href="#requirement-coverage-report-pytest-jama-coverage" title="Permanent link">&para;</a></h2>
+<p>Compare all requirements in a Jama Connect project against your pytest JUnit XML results to measure requirement traceability coverage and catch untested requirements or orphan markers:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>pytest-jama<span class="w"> </span>coverage<span class="w"> </span>report.xml<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>--project<span class="w"> </span><span class="m">42</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>--item-type<span class="w"> </span>REQ<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span>--min-coverage<span class="w"> </span><span class="m">80</span>
+</span></code></pre></div>
+<ul>
+<li>Pass <code>--markdown</code> to emit a Markdown table (great for GitHub Actions job summaries via <code>&gt;&gt; $GITHUB_STEP_SUMMARY</code>).</li>
+<li>Pass <code>--json</code> for machine-readable output.</li>
+<li>Pass <code>--min-coverage &lt;percent&gt;</code> to exit with code <code>2</code> if coverage falls below the threshold.</li>
+</ul>
 
 
 

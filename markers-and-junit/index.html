@@ -533,6 +533,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#step-level-reporting-jama_step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step-Level Reporting (jama_step)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#attaching-artifacts-jama_attach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Attaching Artifacts (jama_attach)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -671,6 +693,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#step-level-reporting-jama_step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step-Level Reporting (jama_step)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#attaching-artifacts-jama_attach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Attaching Artifacts (jama_attach)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -761,6 +805,35 @@
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>  PROJ-REQ-200, PROJ-TC-301 | PASSED  | 0.014s   | tests.test_rf::test_lo_lock[915]
 </span></code></pre></div>
 <p>Pass <code>--json</code> for machine-readable output.</p>
+<hr />
+<h2 id="step-level-reporting-jama_step">Step-Level Reporting (<code>jama_step</code>)<a class="headerlink" href="#step-level-reporting-jama_step" title="Permanent link">&para;</a></h2>
+<p>For multi-step Jama Test Cases, use the built-in <code>jama_step</code> fixture to record per-step statuses and actual results. Steps are exported to JUnit XML (<code>&lt;property name="jama_step" .../&gt;</code>) and merged into each Test Run's <code>testRunSteps</code> array on upload:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nd">@pytest</span><span class="o">.</span><span class="n">mark</span><span class="o">.</span><span class="n">jama</span><span class="p">(</span><span class="s2">"PROJ-TC-204"</span><span class="p">)</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_power_rail_verification</span><span class="p">(</span><span class="n">jama_step</span><span class="p">):</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="k">with</span> <span class="n">jama_step</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">actual</span><span class="o">=</span><span class="s2">"3.3V rail measured at 3.31V"</span><span class="p">):</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>        <span class="k">assert</span> <span class="mf">3.25</span> <span class="o">&lt;=</span> <span class="mf">3.31</span> <span class="o">&lt;=</span> <span class="mf">3.35</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>    <span class="c1"># Or record a step explicitly</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>    <span class="n">jama_step</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="s2">"PASSED"</span><span class="p">,</span> <span class="n">actual</span><span class="o">=</span><span class="s2">"Ripple &lt; 15mVpp"</span><span class="p">)</span>
+</span></code></pre></div>
+<p>If an assertion fails inside <code>with jama_step(n):</code>, that step is automatically recorded as <code>FAILED</code> with the exception message before re-raising.</p>
+<hr />
+<h2 id="attaching-artifacts-jama_attach">Attaching Artifacts (<code>jama_attach</code>)<a class="headerlink" href="#attaching-artifacts-jama_attach" title="Permanent link">&para;</a></h2>
+<p>Use the <code>jama_attach</code> fixture to attach logs, screenshots, waveforms, or plots to the Jama Test Run (requires <code>--project</code> / <code>--jama-project</code> on upload):</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="nd">@pytest</span><span class="o">.</span><span class="n">mark</span><span class="o">.</span><span class="n">jama</span><span class="p">(</span><span class="s2">"PROJ-REQ-101"</span><span class="p">)</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_rf_spectrum</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">jama_attach</span><span class="p">):</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">plot</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"spectrum.png"</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">plot</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"..."</span><span class="p">)</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">jama_attach</span><span class="p">(</span><span class="n">plot</span><span class="p">)</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="k">assert</span> <span class="kc">True</span>
+</span></code></pre></div>
+<p>You can also attach the JUnit XML report itself to every updated Test Run with <code>--attach-junit</code> (CLI) or <code>--jama-attach-junit</code> (pytest).</p>
 
 
 
