@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pytest-jama"
+version = "0.1.0"
+description = "Pytest plugin and CLI for Jama Connect requirement traceability and test result uploads"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "pytest-jama contributors" },
+]
+keywords = ["pytest", "jama", "jama-connect", "requirements", "junit", "testing", "traceability"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+docs = [
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+]
+dev = [
+    "ruff>=0.8",
+    "ty>=1.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/tfcollins/pytest-jama"
+Repository = "https://github.com/tfcollins/pytest-jama"
+Issues = "https://github.com/tfcollins/pytest-jama/issues"
+
+[project.entry-points.pytest11]
+jama = "pytest_jama.plugin"
+
+[project.scripts]
+pytest-jama = "pytest_jama.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
