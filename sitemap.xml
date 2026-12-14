@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://tfcollins.github.io/pytest-jama/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://tfcollins.github.io/pytest-jama/configuration/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://tfcollins.github.io/pytest-jama/getting-started/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://tfcollins.github.io/pytest-jama/markers-and-junit/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://tfcollins.github.io/pytest-jama/uploading-and-cli/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+</urlset>

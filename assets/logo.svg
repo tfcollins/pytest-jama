@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="pytest-jama logo">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="55%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Perfectly symmetric rounded hexagon badge -->
+  <path
+    d="M58 9.5 Q64 6 70 9.5 L108.2 31.5 Q114.2 35 114.2 42 L114.2 86 Q114.2 93 108.2 96.5 L70 118.5 Q64 122 58 118.5 L19.8 96.5 Q13.8 93 13.8 86 L13.8 42 Q13.8 35 19.8 31.5 Z"
+    fill="url(#bg-grad)"
+  />
+  <!-- Subtle inner border -->
+  <path
+    d="M58.6 15.2 Q64 12 69.4 15.2 L103.6 35 Q109 38.1 109 44.4 L109 83.6 Q109 89.9 103.6 93 L69.4 112.8 Q64 116 58.6 112.8 L24.4 93 Q19 89.9 19 83.6 L19 44.4 Q19 38.1 24.4 35 Z"
+    fill="none"
+    stroke="#99f6e4"
+    stroke-opacity="0.32"
+    stroke-width="2"
+  />
+
+  <!-- Requirement traceability nodes & links -->
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M44 45 L60 56" stroke="#ccfbf1" stroke-width="4" stroke-opacity="0.85"/>
+    <path d="M84 45 L68 56" stroke="#ccfbf1" stroke-width="4" stroke-opacity="0.85"/>
+    <circle cx="38" cy="41" r="7" fill="#0f766e" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="90" cy="41" r="7" fill="#0f766e" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="64" cy="58" r="4.5" fill="#ccfbf1"/>
+
+    <!-- Bold pytest verification checkmark -->
+    <path d="M42 78 L58 94 L88 64" stroke="#ffffff" stroke-width="8.5"/>
+  </g>
+</svg>
