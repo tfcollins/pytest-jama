@@ -29,7 +29,7 @@ class JamaClient:
     """Client for Jama Connect REST v1 API supporting OAuth2 and Basic Auth."""
 
     REST_PREFIX = "/rest/v1"
-    OAUTH_TOKEN_PATH = "/rest/oauth/token"  # noqa: S105
+    OAUTH_TOKEN_PATH = "/rest/oauth/token"  # noqa: S105  # nosec B105
     MAX_RESULTS_PER_PAGE = 50
     MAX_RETRIES = 3
 

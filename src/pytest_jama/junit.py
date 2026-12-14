@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from defusedxml import ElementTree as DefusedET
 
 from pytest_jama.models import TestCaseResult, TestOutcome
+
+if TYPE_CHECKING:
+    from xml.etree.ElementTree import Element  # nosec B405
 
 
 class JUnitParseError(ValueError):
@@ -24,7 +27,7 @@ def _parse_float(value: str | None) -> float:
         return 0.0
 
 
-def _extract_jama_refs(testcase_elem: ET.Element, property_name: str = "jama") -> list[str]:
+def _extract_jama_refs(testcase_elem: Element, property_name: str = "jama") -> list[str]:
     """Extract ordered, deduplicated Jama references from <properties>."""
     refs: list[str] = []
     seen: set[str] = set()
@@ -44,7 +47,7 @@ def _extract_jama_refs(testcase_elem: ET.Element, property_name: str = "jama") -
     return refs
 
 
-def _parse_testcase(elem: ET.Element, property_name: str = "jama") -> TestCaseResult:
+def _parse_testcase(elem: Element, property_name: str = "jama") -> TestCaseResult:
     classname = elem.attrib.get("classname", "")
     name = elem.attrib.get("name", "")
     nodeid = f"{classname}::{name}" if classname else name
@@ -92,10 +95,12 @@ def parse_junit_xml_file(path: Path | str, *, property_name: str = "jama") -> li
 
     try:
         tree = DefusedET.parse(file_path)
-    except ET.ParseError as exc:
+    except DefusedET.ParseError as exc:
         raise JUnitParseError(f"Failed to parse JUnit XML '{file_path}': {exc}") from exc
 
     root = tree.getroot()
+    if root is None:
+        raise JUnitParseError(f"Empty JUnit XML document: '{file_path}'")
     results: list[TestCaseResult] = []
 
     if root.tag == "testsuite":
